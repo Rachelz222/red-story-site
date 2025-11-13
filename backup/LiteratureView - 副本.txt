@@ -1,0 +1,208 @@
+<template>
+  <div>
+    <header>
+      <div class="header-content">
+        <h1>铸牢中华民族共同体意识数据平台</h1>
+        <nav>
+          <ul>
+            <li><router-link to="/">首页</router-link></li>
+            <li><router-link to="/literature" class="active">文献检索</router-link></li>
+            <li><router-link to="/graph">知识图谱</router-link></li>
+            <li><router-link to="/map">故事地图</router-link></li>
+          </ul>
+        </nav>
+      </div>
+    </header>
+
+    <SearchBar :showAdvanced="true" @search="performSearch" />
+
+    <el-container>
+      <el-main>
+        <el-table :data="tableData">
+          <el-table-column prop="date" label="日期" width="140">
+          </el-table-column>
+          <el-table-column prop="name" label="姓名" width="120">
+          </el-table-column>
+          <el-table-column prop="address" label="地址">
+          </el-table-column>
+        </el-table>
+      </el-main>
+      <div style="padding: 10px 0">
+        <el-pagination
+            :page-sizes="[10, 15, 20]"
+            :page-size="10"
+            layout="total, sizes, prev, pager, next, jumper"
+            :total="400">
+        </el-pagination>
+      </div>
+    </el-container>
+
+    <!-- 文献详情模态框 -->
+    <div v-if="showDetailModal" class="modal">
+      <div class="modal-content">
+        <button class="close-button" @click="closeDetailModal">&times;</button>
+        <div class="detail-container">
+          <div class="detail-header">
+            <h2>{{ currentDetail.title }}</h2>
+            <div class="meta-info">
+              <span>作者：{{ currentDetail.authors || '未知' }}</span>
+              <span>地区：{{ currentDetail.region || '无' }}</span>
+              <span>民族：{{ currentDetail.ethnic_group || '无' }}</span>
+              <span v-if="currentDetail.publish_date">时间：{{ formatDate(currentDetail.publish_date) }}</span>
+            </div>
+          </div>
+          <div class="detail-content">
+            <h3>摘要</h3>
+            <p>{{ currentDetail.abstract || '无摘要' }}</p>
+            <h3>正文</h3>
+            <p>{{ currentDetail.content || '无正文内容' }}</p>
+          </div>
+          <div class="related-content">
+            <h3>相关推荐</h3>
+            <div class="related-items">
+              <div v-for="item in relatedItems" :key="item.id" class="related-item" @click="showDetail(item.id)">
+                <h4>{{ item.title }}</h4>
+                <p>{{ truncateText(item.abstract, 100) }}</p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</template>
+
+<script>
+import SearchBar from '@/components/SearchBar.vue'
+import { fetchLiterature, fetchLiteratureDetail, fetchRelatedLiterature } from '@/services/api'
+
+export default {
+  name: 'LiteratureView',
+  components: {
+    SearchBar
+  },
+  data() {
+    return {
+      tableData: [{
+        date: '2016-05-02',
+        name: '王小虎',
+        address: '上海市普陀区金沙江路 1518 弄'
+      }, {
+        date: '2016-05-04',
+        name: '王小虎',
+        address: '上海市普陀区金沙江路 1517 弄'
+      }, {
+        date: '2016-05-01',
+        name: '王小虎',
+        address: '上海市普陀区金沙江路 1519 弄'
+      }, {
+        date: '2016-05-03',
+        name: '王小虎',
+        address: '上海市普陀区金沙江路 1516 弄'
+      }],
+      currentRow: null
+    }
+  },
+
+  computed: {
+    visiblePages() {
+      const pages = [];
+      pages.push(1);
+
+      const start = Math.max(2, this.currentPage - 2);
+      const end = Math.min(this.totalPages - 1, this.currentPage + 2);
+
+      for (let i = start; i <= end; i++) {
+        pages.push(i);
+      }
+
+      if (this.totalPages > 1) {
+        pages.push(this.totalPages);
+      }
+
+      // 添加省略号标记
+      const visiblePagesWithEllipsis = [];
+      let lastPage = 0;
+
+      pages.forEach(page => {
+        if (lastPage && page - lastPage > 1) {
+          visiblePagesWithEllipsis.push('ellipsis');
+        }
+        visiblePagesWithEllipsis.push(page);
+        lastPage = page;
+      });
+
+      return visiblePagesWithEllipsis;
+    }
+  },
+  methods: {
+    methods: {
+      setCurrent(row) {
+        this.$refs.singleTable.setCurrentRow(row);
+      },
+      handleCurrentChange(val) {
+        this.currentRow = val;
+      }
+    }
+  },
+  mounted() {
+    this.performSearch();
+  }
+}
+</script>
+
+<style scoped>
+header {
+  padding: 20px 0;
+  text-align: center;
+}
+
+.header-content {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  max-width: 1200px;
+  margin: 0 auto;
+}
+
+header h1 {
+  margin: 0;
+  color: #ffffff;
+  font-size: 2em;
+}
+
+nav ul {
+  list-style-type: none;
+  padding: 0;
+  display: flex;
+}
+
+nav ul li {
+  margin: 0 15px;
+}
+
+nav ul li a {
+  color: #fff;
+  text-decoration: none;
+  padding: 10px;
+}
+
+nav ul li a.active {
+  background-color: transparent;
+  color: #fffb00;
+  border-radius: 20px;
+}
+
+.content-area {
+  padding: 20px;
+  border: 1px solid #a4a1a1;
+  background-color: #ffffff;
+  border-radius: 20px;
+  margin: 20px auto;
+  width: 80%;
+  max-width: 1200px;
+  min-height: 450px;
+  display: flex;
+  justify-content: space-between;
+}
+</style>
